@@ -3,6 +3,7 @@ package de.seemoo.at_tracking_detection.ui.scan
 import android.annotation.SuppressLint
 import android.bluetooth.le.ScanResult
 import androidx.databinding.ObservableField
+import de.seemoo.at_tracking_detection.database.models.device.BaseDevice
 import de.seemoo.at_tracking_detection.database.models.device.BaseDevice.Companion.getAlternativeIdentifier
 import de.seemoo.at_tracking_detection.database.models.device.BaseDevice.Companion.getConnectionState
 import de.seemoo.at_tracking_detection.database.models.device.BaseDevice.Companion.getUniqueIdentifier
@@ -32,6 +33,9 @@ data class ScanResultWrapper(val scanResult: ScanResult) {
 
     // This value holds the current state for the manual scan if GATT-connection is enabled (only used by trackers who support GATT connections)
     var detectionStatus: DetectionStatus = DetectionStatus.IDLE
+
+    // Cached DB snapshot populated on Dispatchers.IO in ScanViewModel for UI binding without main-thread DB queries
+    var cachedDbDevice: BaseDevice? = null
 
     // Information for Sub categorization
     val advertisedName: String? = scanResult.device.name

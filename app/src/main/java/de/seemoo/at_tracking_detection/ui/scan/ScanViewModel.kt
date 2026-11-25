@@ -205,6 +205,7 @@ class ScanViewModel @Inject constructor(
             }
 
             val device: BaseDevice? = deviceRepository.getDevice(wrappedScanResult.uniqueIdentifier)
+            wrappedScanResult.cachedDbDevice = device
             if (!shouldShowDeviceInUi(device, wrappedScanResult)) {
                 return@launch
             }
@@ -220,6 +221,7 @@ class ScanViewModel @Inject constructor(
                         existing.rssiValue = wrappedScanResult.rssiValue
                         existing.txPower = wrappedScanResult.txPower
                         existing.isConnectable = wrappedScanResult.isConnectable
+                        existing.cachedDbDevice = device
                         // If the new wrapper had its status set (e.g. by ScanFragment), update the existing one
                         if (wrappedScanResult.detectionStatus != ScanResultWrapper.DetectionStatus.IDLE) {
                             existing.detectionStatus = wrappedScanResult.detectionStatus
@@ -234,6 +236,7 @@ class ScanViewModel @Inject constructor(
                         existing.rssiValue = wrappedScanResult.rssiValue
                         existing.txPower = wrappedScanResult.txPower
                         existing.isConnectable = wrappedScanResult.isConnectable
+                        existing.cachedDbDevice = device
                         if (wrappedScanResult.detectionStatus != ScanResultWrapper.DetectionStatus.IDLE) {
                             existing.detectionStatus = wrappedScanResult.detectionStatus
                         }
@@ -314,10 +317,11 @@ class ScanViewModel @Inject constructor(
         }
     }
 
-    fun reevaluateDevice(wrapper: ScanResultWrapper) {
+    fun reevaluateDevice(wrapper: ScanResultWrapper, onComplete: (() -> Unit)? = null) {
         val uid = wrapper.uniqueIdentifier
         viewModelScope.launch(Dispatchers.IO) {
             val device = deviceRepository.getDevice(uid)
+            wrapper.cachedDbDevice = device
             val shouldShow = shouldShowDeviceInUi(device, wrapper)
             val highRisk = shouldShow && isElementHighRisk(device, wrapper)
 
@@ -328,13 +332,17 @@ class ScanViewModel @Inject constructor(
                 } else {
                     val (target, other) = if (highRisk) _highRiskBase to _lowRiskBase else _lowRiskBase to _highRiskBase
                     other.removeAll { it.uniqueIdentifier == uid }
-                    if (target.none { it.uniqueIdentifier == uid }) {
+                    val existing = target.find { it.uniqueIdentifier == uid }
+                    if (existing != null) {
+                        existing.cachedDbDevice = device
+                    } else {
                         target.add(wrapper)
                     }
                 }
 
                 bluetoothDeviceListHighRisk.value = applySort(_highRiskBase)
                 bluetoothDeviceListLowRisk.value = applySort(_lowRiskBase)
+                onComplete?.invoke()
             }
         }
     }

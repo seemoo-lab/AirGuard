@@ -19,8 +19,8 @@ buildscript {
     }
 
     dependencies {
-        classpath 'com.android.tools.build:gradle:9.5.1'
-        classpath 'com.android.tools.build:gradle-kotlin:9.5.1'
+        classpath 'com.android.tools.build:gradle:9.5.2'
+        classpath 'com.android.tools.build:gradle-kotlin:9.5.2'
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
         classpath "com.google.dagger:hilt-android-gradle-plugin:$hilt_compiler_version"
         classpath "androidx.navigation:navigation-safe-args-gradle-plugin:2.10.2"

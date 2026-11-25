@@ -365,8 +365,9 @@ class ScanFragment : Fragment() {
                     if (wrapper.deviceType != DeviceType.APPLE && DeviceSubTypeDetector.needsDetection(wrapper)) {
                         detectionAttempted.remove(wrapper.uniqueIdentifier)
                     }
-                    scanViewModel.reevaluateDevice(wrapper)
-                    refreshAdapterItem(wrapper.uniqueIdentifier)
+                    scanViewModel.reevaluateDevice(wrapper) {
+                        refreshAdapterItem(wrapper.uniqueIdentifier)
+                    }
                 }
             }
         }
