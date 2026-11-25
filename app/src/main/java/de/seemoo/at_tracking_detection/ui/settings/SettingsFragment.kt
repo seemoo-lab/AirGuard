@@ -21,9 +21,6 @@ import de.seemoo.at_tracking_detection.detection.PermanentBluetoothScanner
 import de.seemoo.at_tracking_detection.util.SharedPrefs
 import de.seemoo.at_tracking_detection.util.Utility
 import de.seemoo.at_tracking_detection.worker.BackgroundWorkScheduler
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -190,7 +187,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
     }
 
-    @OptIn(DelicateCoroutinesApi::class)
     private val sharedPreferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { sharedPreferences, preferenceKey ->
             when (preferenceKey) {
@@ -223,26 +219,26 @@ class SettingsFragment : PreferenceFragmentCompat() {
                         ATTrackingDetectionApplication.getCurrentActivity()?.recreate()
                     }
                 }
-                "use_permanent_bluetooth_scanner" -> {
-                    if (SharedPrefs.usePermanentBluetoothScanner) {
-                        Timber.d("Enabled permanent bluetooth scanner!")
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            try {
-                                GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                    PermanentBluetoothScanner.scan()
-                                }
-                            } catch (t: Throwable) {
-                                Timber.e(t, "Failed to start PermanentBluetoothScanner from Settings")
-                            }
-                        }
+                "deactivate_background_scanning" -> {
+                    if (SharedPrefs.deactivateBackgroundScanning) {
+                        Timber.d("Deactivating background scanning!")
+                        backgroundWorkScheduler.cancelAllScanWork()
                     } else {
-                        Timber.d("Disabled permanent bluetooth scanner!")
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            try {
-                                PermanentBluetoothScanner.stopPermanentScan()
-                            } catch (t: Throwable) {
-                                Timber.e(t, "Failed to stop PermanentBluetoothScanner from Settings")
-                            }
+                        Timber.d("Re-enabling background scanning!")
+                        backgroundWorkScheduler.launch()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedPrefs.usePermanentBluetoothScanner) {
+                            PermanentBluetoothScanner.scan()
+                        }
+                    }
+                }
+                "use_permanent_bluetooth_scanner" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        if (SharedPrefs.usePermanentBluetoothScanner && !SharedPrefs.deactivateBackgroundScanning) {
+                            Timber.d("Enabled permanent bluetooth scanner!")
+                            PermanentBluetoothScanner.scan()
+                        } else {
+                            Timber.d("Disabled permanent bluetooth scanner!")
+                            PermanentBluetoothScanner.stopPermanentScan()
                         }
                     }
                 }
@@ -252,31 +248,8 @@ class SettingsFragment : PreferenceFragmentCompat() {
                         !SharedPrefs.deactivateBackgroundScanning
                     ) {
                         Timber.d("Restarting PermanentBluetoothScanner to update scan filters for $preferenceKey")
-                        try {
-                            PermanentBluetoothScanner.stopPermanentScan()
-                            GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                PermanentBluetoothScanner.scan()
-                            }
-                        } catch (t: Throwable) {
-                            Timber.e(t, "Failed to restart PermanentBluetoothScanner from Settings")
-                        }
-                    }
-                }
-                "deactivate_background_scanning" -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        try {
-                            if (SharedPrefs.deactivateBackgroundScanning) {
-                                Timber.d("Background scanning deactivated; stopping PermanentBluetoothScanner")
-                                PermanentBluetoothScanner.stopPermanentScan()
-                            } else if (SharedPrefs.usePermanentBluetoothScanner) {
-                                Timber.d("Background scanning re-enabled; starting PermanentBluetoothScanner")
-                                GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                    PermanentBluetoothScanner.scan()
-                                }
-                            }
-                        } catch (t: Throwable) {
-                            Timber.e(t, "Failed to update PermanentBluetoothScanner for deactivate_background_scanning")
-                        }
+                        PermanentBluetoothScanner.stopPermanentScan()
+                        PermanentBluetoothScanner.scan()
                     }
                 }
             }
