@@ -46,6 +46,9 @@
     <string name="settings_prevent_screenshots_summary">Запрет снятия скриншотов, записи видео и сокрытие приложение в списке недавних повышает приватность</string>
     <string name="settings_risk_sensitivity_title">Чувствительность обнаружения</string>
     <string name="settings_risk_sensitivity_summary">Эта настройка управляет чувствительностью обнаружения меток. На высокой чувствительности обнаружение будет быстрее, но могут быть ложные срабатывания</string>
+    <string name="settings_risk_sensitivity_high_warning_title">Только для экстренных случаев</string>
+    <string name="settings_risk_sensitivity_high_warning_message">Высокая чувствительность обнаружения предназначена для краткосрочного использования в ситуациях, когда вы сильно подозреваете, что за вами следят. Она не предназначена для ежедневного использования и, скорее всего, вызовет много ложных срабатываний.\n\nДля ежедневного использования мы рекомендуем «Среднюю» чувствительность обнаружения.</string>
+    <string name="settings_risk_sensitivity_high_warning_confirm">Всё равно включить</string>
     <string name="settings_app_theme_title">Тема приложения</string>
     <string name="settings_app_theme_summary">Выбрать тему</string>
     <string name="settings_notification_priority_high">Если включено, уведомления будут отрабатывать как тревога с высоким приоритетом</string>

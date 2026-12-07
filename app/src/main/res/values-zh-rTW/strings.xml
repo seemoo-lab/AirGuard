@@ -194,6 +194,9 @@
     <string name="settings_risk_sensitivity_high">高</string>
     <string name="settings_risk_sensitivity_title">偵測靈敏度</string>
     <string name="settings_risk_sensitivity_summary">此設定控制追蹤偵測的靈敏度。較高的設定可提昇偵測速度，但結果可能較不準確。</string>
+    <string name="settings_risk_sensitivity_high_warning_title">僅限緊急情況</string>
+    <string name="settings_risk_sensitivity_high_warning_message">高偵測靈敏度僅適用於強烈懷疑自己正在被追蹤的短期狀況。這並不適合日常使用，且可能會導致許多誤報。\n\n對於日常使用，我們建議使用「中」偵測靈敏度。</string>
+    <string name="settings_risk_sensitivity_high_warning_confirm">仍要啟用</string>
     <string name="settings_app_theme_title">應用程式佈景主題</string>
     <string name="settings_app_theme_summary">選擇一個佈景主題！</string>
     <string name="settings_metric_title">公制</string>

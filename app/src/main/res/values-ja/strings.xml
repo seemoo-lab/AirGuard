@@ -403,6 +403,9 @@ Tile / Life360デバイスは識別子を変更しません。
     <string name="settings_prevent_screenshots_summary">プライバシー保護のため、スクリーンショット、画面録画、および最近使用したアプリでのプレビューを防止します</string>
     <string name="settings_risk_sensitivity_summary">この設定は追跡検出の感度を制御します。高い設定はより速い検出を行いますが、誤検出が増える可能性があります。</string>
     <string name="settings_risk_sensitivity_title">検出感度</string>
+    <string name="settings_risk_sensitivity_high_warning_title">緊急時専用</string>
+    <string name="settings_risk_sensitivity_high_warning_message">高い検出感度は、追跡されていることが強く疑われる状況での短期間の使用を想定しています。日常的な使用を目的としたものではなく、多くの誤アラームが発生する可能性があります。\n\n日常的な使用には、「中」の検出感度をお勧めします。</string>
+    <string name="settings_risk_sensitivity_high_warning_confirm">有効にする</string>
     <string name="settings_send_bluetooth_error_messages">Bluetoothエラーメッセージを送信する</string>
     <string name="settings_send_bluetooth_error_messages_summary">Bluetoothエラーメッセージの送信を有効または無効にします</string>
     <string name="smarttag_found">発見されたSmartTag</string>
