@@ -1,0 +1,3 @@
+VERBESSERT: Akkuverbrauch beim Scannen im Hintergrund optimiert
+VERBESSERT: Warnhinweis beim Einstellen einer hohen Scan-Empfindlichkeit hinzugefügt
+VERBESSERT: Fehler bei der Deaktivierung des Hintergrund-Scans behoben
