@@ -101,6 +101,9 @@
     <string name="settings_prevent_screenshots_summary">Verhindert Screenshots, Bildschirmaufnahmen und Vorschaubilder in kürzlich verwendeten Apps für mehr Privatsphäre</string>
     <string name="settings_risk_sensitivity_title">Empfindlichkeit der Erkennung</string>
     <string name="settings_risk_sensitivity_summary">Je höher diese Einstellung, desto schneller ist die Tracking-Erkennung. Eine hohe Empfindlichkeit führt möglicherweise zu mehr Fehlalarmen.</string>
+    <string name="settings_risk_sensitivity_high_warning_title">Nur für Notfälle</string>
+    <string name="settings_risk_sensitivity_high_warning_message">Die hohe Empfindlichkeit ist für den kurzfristigen Einsatz gedacht, wenn du den starken Verdacht hast, verfolgt zu werden. Sie ist nicht für den Alltag gedacht und führt wahrscheinlich zu vielen falschen Alarmen.\n\nFür den Alltag empfehlen wir die Empfindlichkeit \"Mittel\".</string>
+    <string name="settings_risk_sensitivity_high_warning_confirm">Trotzdem aktivieren</string>
     <string name="settings_app_theme_title">App-Design</string>
     <string name="settings_app_theme_summary">Wähle ein Design</string>
     <string name="settings_third_party_libraries_title">Drittanbieter-Bibliotheken</string>

@@ -79,8 +79,24 @@ class SettingsFragment : PreferenceFragmentCompat() {
         riskSensitivityPref?.value?.let { updateDevicesFilter(it) }
 
         riskSensitivityPref?.setOnPreferenceChangeListener { _, newValue ->
-            updateDevicesFilter(newValue as String)
-            true
+            val selectedValue = newValue as String
+            val currentValue = riskSensitivityPref.value ?: SharedPrefs.riskSensitivity
+            if (selectedValue == "high" && currentValue != "high") {
+                MaterialAlertDialogBuilder(requireContext())
+                    .setIcon(R.drawable.ic_warning)
+                    .setTitle(R.string.settings_risk_sensitivity_high_warning_title)
+                    .setMessage(R.string.settings_risk_sensitivity_high_warning_message)
+                    .setPositiveButton(R.string.settings_risk_sensitivity_high_warning_confirm) { _, _ ->
+                        riskSensitivityPref.value = selectedValue
+                        updateDevicesFilter(selectedValue)
+                    }
+                    .setNegativeButton(R.string.cancel_button, null)
+                    .show()
+                false
+            } else {
+                updateDevicesFilter(selectedValue)
+                true
+            }
         }
 
         if (SharedPrefs.token == null && !SharedPrefs.shareData) {
