@@ -84,10 +84,11 @@ object BLEScanner {
     private var ownScanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult?) {
             super.onScanResult(callbackType, result)
+            if (!ScanResultValidator.isValid(result, callbackType)) return
             result?.let { scanResult ->
                 scanResults.add(0, scanResult)
                 if (scanResults.size > 10) scanResults.removeLastOrNull()
-                callbacks.forEach { it.onScanResult(callbackType, result) }
+                callbacks.forEach { it.onScanResult(callbackType, scanResult) }
             }
         }
 
@@ -99,7 +100,9 @@ object BLEScanner {
 
         override fun onBatchScanResults(results: MutableList<ScanResult>?) {
             super.onBatchScanResults(results)
-            callbacks.forEach { it.onBatchScanResults(results) }
+            val validResults = results?.filter { ScanResultValidator.isValid(it) }?.toMutableList()
+            if (validResults.isNullOrEmpty()) return
+            callbacks.forEach { it.onBatchScanResults(validResults) }
         }
     }
 

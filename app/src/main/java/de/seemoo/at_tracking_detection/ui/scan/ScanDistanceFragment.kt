@@ -50,6 +50,7 @@ import de.seemoo.at_tracking_detection.util.Utility
 import de.seemoo.at_tracking_detection.util.ble.BLEScanner
 import de.seemoo.at_tracking_detection.util.ble.BluetoothLeService
 import de.seemoo.at_tracking_detection.util.ble.DeviceSubTypeDetector
+import de.seemoo.at_tracking_detection.util.ble.ScanResultValidator
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -76,6 +77,7 @@ class ScanDistanceFragment : Fragment() {
     private val scanCallback: ScanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult?) {
             super.onScanResult(callbackType, result)
+            if (!ScanResultValidator.isValid(result, callbackType)) return
             result?.let {scanResult ->
                 val filteredIdentifier = safeArgs.deviceAddress
 

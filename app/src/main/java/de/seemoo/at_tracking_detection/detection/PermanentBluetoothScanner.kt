@@ -24,6 +24,7 @@ import de.seemoo.at_tracking_detection.util.Utility.BLELogger
 import de.seemoo.at_tracking_detection.util.ble.BluetoothStateMonitor
 import de.seemoo.at_tracking_detection.util.ble.DeviceSubTypeDetector
 import de.seemoo.at_tracking_detection.util.ble.ScanOrchestrator
+import de.seemoo.at_tracking_detection.util.ble.ScanResultValidator
 import de.seemoo.at_tracking_detection.util.privacyPrint
 import de.seemoo.at_tracking_detection.worker.BackgroundWorkScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -582,6 +583,7 @@ object PermanentBluetoothScanner: LocationHistoryListener {
     private val leScanCallback: ScanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, scanResult: ScanResult) {
             super.onScanResult(callbackType, scanResult)
+            if (!ScanResultValidator.isValid(scanResult, callbackType)) return
 
             SharedPrefs.showSamsungAndroid15BugNotification = false
             SharedPrefs.showGenericBluetoothBugNotification = false

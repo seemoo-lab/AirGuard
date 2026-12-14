@@ -23,6 +23,7 @@ import de.seemoo.at_tracking_detection.util.Utility
 import de.seemoo.at_tracking_detection.util.Utility.LocationLogger
 import de.seemoo.at_tracking_detection.util.ble.BLEScanner
 import de.seemoo.at_tracking_detection.util.ble.DeviceSubTypeDetector
+import de.seemoo.at_tracking_detection.util.ble.ScanResultValidator
 import de.seemoo.at_tracking_detection.util.privacyPrint
 import de.seemoo.at_tracking_detection.util.risk.RiskLevelEvaluator
 import kotlinx.coroutines.Dispatchers
@@ -147,6 +148,10 @@ class ScanViewModel @Inject constructor(
 
     fun addScanResult(scanResult: ScanResult): ScanResultWrapper {
         val wrappedScanResult = ScanResultWrapper(scanResult)
+
+        if (!ScanResultValidator.isValid(scanResult)) {
+            return wrappedScanResult
+        }
 
         viewModelScope.launch(Dispatchers.IO) {
             val validDeviceTypes = getAllowedDeviceTypesFromSettings()

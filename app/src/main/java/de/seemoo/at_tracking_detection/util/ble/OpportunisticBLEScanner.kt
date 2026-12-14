@@ -59,6 +59,10 @@ class OpportunisticBLEScanner(var notificationService: NotificationService?) {
             val bluetoothManager =
                 applicationContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
             val bluetoothAdapter = bluetoothManager.adapter
+            if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled) {
+                Timber.w("Bluetooth adapter is null or disabled, cannot start opportunistic scan")
+                return
+            }
 
             val scanFilter = DeviceManager.scanFilter
             bluetoothAdapter.bluetoothLeScanner?.startScan(scanFilter, scanSettings, leScanCallback)
@@ -89,6 +93,7 @@ class OpportunisticBLEScanner(var notificationService: NotificationService?) {
     private val leScanCallback: ScanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, scanResult: ScanResult) {
             super.onScanResult(callbackType, scanResult)
+            if (!ScanResultValidator.isValid(scanResult, callbackType)) return
             //Checks if the device has been found already
             if (SharedPrefs.isScanningInBackground) {
                 Timber.d("Scan received during background scan")

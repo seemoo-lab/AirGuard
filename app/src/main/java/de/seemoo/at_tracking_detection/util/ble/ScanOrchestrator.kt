@@ -2,6 +2,7 @@ package de.seemoo.at_tracking_detection.util.ble
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
@@ -91,6 +92,7 @@ object ScanOrchestrator {
 
     fun getLeScanner(): BluetoothLeScanner? {
         val adapter = bluetoothManager?.adapter ?: return null
+        if (!adapter.isEnabled || adapter.state != BluetoothAdapter.STATE_ON) return null
         return try { adapter.bluetoothLeScanner } catch (_: Throwable) { null }
     }
 
@@ -158,10 +160,10 @@ object ScanOrchestrator {
                     Timber.d("Force stopping current scan for HIGH priority request from $callerTag")
                     internalStop(scanner, currentCallback)
                     handler.postDelayed({
-                        internalStart(scanner, filters, settings, callback, priority, callerTag)
+                        internalStart(filters, settings, callback, priority, callerTag)
                     }, STOP_START_GRACE_MS)
                 } else {
-                    internalStart(scanner, filters, settings, callback, priority, callerTag)
+                    internalStart(filters, settings, callback, priority, callerTag)
                 }
                 return@post
             }
@@ -174,7 +176,7 @@ object ScanOrchestrator {
                     Timber.d("Preempting $currentOwnerTag ($runningPrio) with $callerTag ($priority)")
                     internalStop(scanner, currentCallback)
                     handler.postDelayed({
-                        internalStart(scanner, filters, settings, callback, priority, callerTag)
+                        internalStart(filters, settings, callback, priority, callerTag)
                     }, STOP_START_GRACE_MS)
                     return@post
                 }
@@ -187,7 +189,7 @@ object ScanOrchestrator {
                     Timber.d("Replacing running scan with new request from same owner $callerTag")
                     internalStop(scanner, currentCallback)
                     handler.postDelayed({
-                        internalStart(scanner, filters, settings, callback, priority, callerTag)
+                        internalStart(filters, settings, callback, priority, callerTag)
                     }, STOP_START_GRACE_MS)
                 } else {
                     Timber.d("Another scan running by $currentOwnerTag with priority=$runningPrio; not replacing with $callerTag ($priority)")
@@ -201,7 +203,7 @@ object ScanOrchestrator {
                 return@post
             }
 
-            internalStart(scanner, filters, settings, callback, priority, callerTag)
+            internalStart(filters, settings, callback, priority, callerTag)
         }
     }
 
@@ -234,7 +236,7 @@ object ScanOrchestrator {
                     // Replace another LOW with our lease if desired
                     internalStop(scanner, currentCallback)
                     handler.postDelayed({
-                        internalStart(scanner, filters, settings, callback, Priority.LOW, callerTag)
+                        internalStart(filters, settings, callback, Priority.LOW, callerTag)
                     }, STOP_START_GRACE_MS)
                 }
                 return@post
@@ -244,7 +246,7 @@ object ScanOrchestrator {
                 Timber.w("ensureRunningLease: throttled; will not start now")
                 return@post
             }
-            internalStart(scanner, filters, settings, callback, Priority.LOW, callerTag)
+            internalStart(filters, settings, callback, Priority.LOW, callerTag)
         }
     }
 
@@ -282,7 +284,6 @@ object ScanOrchestrator {
     // Internal operations
 
     private fun internalStart(
-        scanner: BluetoothLeScanner,
         filters: List<ScanFilter>,
         settings: ScanSettings,
         callback: ScanCallback,
@@ -290,6 +291,12 @@ object ScanOrchestrator {
         ownerTag: String
     ) {
         if (isStartingOrRunning || isStopping) return
+        val activeScanner = getLeScanner()
+        if (activeScanner == null) {
+            Timber.w("Skipping scan start for $ownerTag: Bluetooth adapter is not enabled/ready")
+            clearState()
+            return
+        }
         try {
             isStartingOrRunning = true
             currentCallback = callback
@@ -298,7 +305,7 @@ object ScanOrchestrator {
             currentPriority = priority
             currentOwnerTag = ownerTag
             recordStart(priority)
-            scanner.startScan(filters, settings, callback)
+            activeScanner.startScan(filters, settings, callback)
             Timber.d("BLE scan started owner=$ownerTag mode=${settings.scanMode} priority=$priority")
         } catch (sec: SecurityException) {
             Timber.e(sec, "SecurityException starting scan")
@@ -356,10 +363,10 @@ object ScanOrchestrator {
         val lSettings = leaseSettings ?: return
         val lCallback = leaseCallback ?: return
         if (!hasScanPermission()) return
-        val scanner = getLeScanner() ?: return
+        if (getLeScanner() == null) return
         if (!canStartNow(Priority.LOW)) return
 
-        internalStart(scanner, lFilters, lSettings, lCallback, Priority.LOW, lTag)
+        internalStart(lFilters, lSettings, lCallback, Priority.LOW, lTag)
     }
 
     private fun priorityHigherThan(a: Priority, b: Priority): Boolean {

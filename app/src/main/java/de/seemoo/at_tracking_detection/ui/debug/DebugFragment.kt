@@ -35,6 +35,7 @@ import de.seemoo.at_tracking_detection.databinding.FragmentDebugBinding
 import de.seemoo.at_tracking_detection.notifications.NotificationService
 import de.seemoo.at_tracking_detection.statistics.api.Api
 import de.seemoo.at_tracking_detection.util.ble.BLEScanCallback
+import de.seemoo.at_tracking_detection.util.ble.ScanResultValidator
 import de.seemoo.at_tracking_detection.worker.BackgroundWorkScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -154,6 +155,14 @@ class DebugFragment : Fragment() {
 
     @SuppressLint("MissingPermission")
     private fun scanLeDevice() {
+        val bluetoothManager = ATTrackingDetectionApplication.getAppContext()
+            .getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val adapter = bluetoothManager?.adapter
+        if (adapter == null || !adapter.isEnabled) {
+            Timber.w("Bluetooth adapter is disabled or unavailable, cannot start debug scan")
+            return
+        }
+        bluetoothLeScanner = adapter.bluetoothLeScanner
         bluetoothLeScanner?.let { scanner ->
             if (!scanning) { // Stops scanning after a pre-defined scan period.
                 Handler(Looper.getMainLooper()).postDelayed({
@@ -181,6 +190,7 @@ class DebugFragment : Fragment() {
         @SuppressLint("MissingPermission")
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             super.onScanResult(callbackType, result)
+            if (!ScanResultValidator.isValid(result, callbackType)) return
 
             if (!devicesList.contains(result.device)) {
                 Timber.d("Found device ${result.device.address}")

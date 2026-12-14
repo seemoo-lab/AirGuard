@@ -34,6 +34,7 @@ import de.seemoo.at_tracking_detection.detection.BackgroundBluetoothScanner.getS
 import de.seemoo.at_tracking_detection.util.SharedPrefs
 import de.seemoo.at_tracking_detection.util.ble.BLEScanner
 import de.seemoo.at_tracking_detection.util.ble.DeviceSubTypeDetector
+import de.seemoo.at_tracking_detection.util.ble.ScanResultValidator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -201,6 +202,7 @@ class ScanFragment : Fragment() {
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult?) {
             super.onScanResult(callbackType, result)
+            if (!ScanResultValidator.isValid(result, callbackType)) return
             if (SharedPrefs.showSamsungAndroid15BugNotification) {
                 SharedPrefs.showSamsungAndroid15BugNotification = false
             }

@@ -38,7 +38,15 @@ object BLEScanCallback {
     private val objectScanCallback: ScanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult?) {
             super.onScanResult(callbackType, result)
+            if (!ScanResultValidator.isValid(result, callbackType)) return
             scanCallback?.get()?.onScanResult(callbackType, result)
+        }
+
+        override fun onBatchScanResults(results: MutableList<ScanResult>?) {
+            super.onBatchScanResults(results)
+            val validResults = results?.filter { ScanResultValidator.isValid(it) }?.toMutableList()
+            if (validResults.isNullOrEmpty()) return
+            scanCallback?.get()?.onBatchScanResults(validResults)
         }
 
         override fun onScanFailed(errorCode: Int) {

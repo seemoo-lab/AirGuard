@@ -31,6 +31,7 @@ import de.seemoo.at_tracking_detection.util.Utility
 import de.seemoo.at_tracking_detection.util.Utility.LocationLogger
 import de.seemoo.at_tracking_detection.util.ble.DeviceSubTypeDetector
 import de.seemoo.at_tracking_detection.util.ble.ScanOrchestrator
+import de.seemoo.at_tracking_detection.util.ble.ScanResultValidator
 import de.seemoo.at_tracking_detection.util.privacyPrint
 import de.seemoo.at_tracking_detection.util.risk.RiskLevelEvaluator
 import de.seemoo.at_tracking_detection.worker.BackgroundWorkScheduler
@@ -344,6 +345,7 @@ object BackgroundBluetoothScanner {
     private val leScanCallback: ScanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, scanResult: ScanResult) {
             super.onScanResult(callbackType, scanResult)
+            if (!ScanResultValidator.isValid(scanResult, callbackType)) return
             // ScanResultWrapper pre-computes all fields (delete raw ScanResult to free memory asap)
             val wrappedScanResult = ScanResultWrapper(scanResult)
             SharedPrefs.showSamsungAndroid15BugNotification = false
@@ -454,6 +456,11 @@ object BackgroundBluetoothScanner {
     ): Pair<BaseDevice?, Beacon?> {
         return withContext(Dispatchers.IO) {
             insertScanResultMutex.withLock {
+                if (!ScanResultValidator.isValidRssi(wrappedScanResult.rssiValue)) {
+                    Timber.d("Ignoring scan result for ${wrappedScanResult.uniqueIdentifier} with invalid RSSI: ${wrappedScanResult.rssiValue}")
+                    return@withLock Pair(null, null)
+                }
+
                 if (altitude != null && altitude > TrackingDetectorConstants.IGNORE_DEVICE_ABOVE_ALTITUDE) {
                     Timber.d("Ignoring device for locations above ${TrackingDetectorConstants.IGNORE_DEVICE_ABOVE_ALTITUDE}m, we assume the User is on a plane!")
                     // Do not save device at all in case we assume it is on a plane

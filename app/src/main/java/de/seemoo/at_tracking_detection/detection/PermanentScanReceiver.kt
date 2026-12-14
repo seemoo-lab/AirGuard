@@ -2,6 +2,7 @@ package de.seemoo.at_tracking_detection.detection
 
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.os.Build
 import de.seemoo.at_tracking_detection.ui.scan.ScanResultWrapper
 import de.seemoo.at_tracking_detection.util.SharedPrefs
 import de.seemoo.at_tracking_detection.util.Utility.BLELogger
+import de.seemoo.at_tracking_detection.util.ble.ScanResultValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -60,7 +62,12 @@ class PermanentScanReceiver : BroadcastReceiver() {
             intent.getParcelableArrayListExtra(BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT)
         } ?: return
 
-        if (results.isEmpty()) return
+        val callbackType = intent.getIntExtra(
+            BluetoothLeScanner.EXTRA_CALLBACK_TYPE,
+            ScanSettings.CALLBACK_TYPE_ALL_MATCHES
+        )
+        val validResults = results.filter { ScanResultValidator.isValid(it, callbackType) }
+        if (validResults.isEmpty()) return
 
         SharedPrefs.showSamsungAndroid15BugNotification = false
         SharedPrefs.showGenericBluetoothBugNotification = false
@@ -69,7 +76,7 @@ class PermanentScanReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                for (scanResult in results) {
+                for (scanResult in validResults) {
                     try {
                         val wrappedScanResult = ScanResultWrapper(scanResult)
                         if (!wrappedScanResult.deviceIsTracking()) continue
