@@ -258,6 +258,9 @@
 
     <string name="settings_risk_sensitivity_title">Sensibilità di rilevamento</string>
     <string name="settings_risk_sensitivity_summary">Questa impostazione controlla quanto è sensibile il rilevamento del tracciamento. Un\'impostazione più alta si traduce in un rilevamento più rapido ma che potrebbe essere più impreciso.</string>
+    <string name="settings_risk_sensitivity_high_warning_title">Solo per emergenze</string>
+    <string name="settings_risk_sensitivity_high_warning_message">L\'elevata sensibilità di rilevamento è destinata all\'uso a breve termine in situazioni in cui si sospetta fortemente di essere tracciati. Non è destinata all\'uso quotidiano e probabilmente causerà molti falsi allarmi.\n\nPer l\'uso quotidiano, si consiglia la sensibilità di rilevamento \"Media\".</string>
+    <string name="settings_risk_sensitivity_high_warning_confirm">Attiva comunque</string>
 
     <string name="settings_app_theme_title">Tema dell\'app</string>
     <string name="settings_app_theme_summary">Scegli un tema!</string>

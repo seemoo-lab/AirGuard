@@ -217,6 +217,9 @@
     <string name="settings_prevent_screenshots_summary">Prevents screenshots, screen recordings, and previews in recent apps for enhanced privacy</string>
     <string name="settings_risk_sensitivity_title">Detection Sensitivity</string>
     <string name="settings_risk_sensitivity_summary">This setting controls how sensitive the tracking detection is. A higher setting results in a faster but possibly more inaccurate detection.</string>
+    <string name="settings_risk_sensitivity_high_warning_title">Only for Emergencies</string>
+    <string name="settings_risk_sensitivity_high_warning_message">The high detection sensitivity is meant for short-term use in situations where you strongly suspect that you are being tracked. It is not intended for everyday use and will likely cause many false alarms.\n\nFor everyday use, we recommend the \"Medium\" detection sensitivity.</string>
+    <string name="settings_risk_sensitivity_high_warning_confirm">Activate Anyway</string>
     <string name="settings_app_theme_title">App Theme</string>
     <string name="settings_app_theme_summary">Choose a theme!</string>
     <string name="settings_metric_title">Metric System</string>

@@ -203,6 +203,9 @@
     <string name="settings_risk_sensitivity_high">Haut</string>
     <string name="settings_risk_sensitivity_title">Sensibilité de la détection</string>
     <string name="settings_risk_sensitivity_summary">Ce paramètre contrôle la sensibilité de la détection de traceurs. Un niveau haut sera plus rapide, mais potentiellement moins précis.</string>
+    <string name="settings_risk_sensitivity_high_warning_title">Uniquement en cas d\'urgence</string>
+    <string name="settings_risk_sensitivity_high_warning_message">La sensibilité de détection élevée est destinée à une utilisation à court terme dans les situations où vous soupçonnez fortement d\'être suivi. Elle n\'est pas destinée à une utilisation quotidienne et causera probablement de nombreuses fausses alarmes.\n\nPour une utilisation quotidienne, nous recommandons la sensibilité de détection \"Moyen\".</string>
+    <string name="settings_risk_sensitivity_high_warning_confirm">Activer quand même</string>
     <string name="settings_app_theme_title">Thème de l\u02bcapplication</string>
     <string name="settings_app_theme_summary">Choisissez un thème\u202f!</string>
     <string name="settings_metric_title">Système métrique</string>

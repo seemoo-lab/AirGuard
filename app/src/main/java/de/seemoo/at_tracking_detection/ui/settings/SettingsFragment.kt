@@ -21,9 +21,6 @@ import de.seemoo.at_tracking_detection.detection.PermanentBluetoothScanner
 import de.seemoo.at_tracking_detection.util.SharedPrefs
 import de.seemoo.at_tracking_detection.util.Utility
 import de.seemoo.at_tracking_detection.worker.BackgroundWorkScheduler
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -82,8 +79,24 @@ class SettingsFragment : PreferenceFragmentCompat() {
         riskSensitivityPref?.value?.let { updateDevicesFilter(it) }
 
         riskSensitivityPref?.setOnPreferenceChangeListener { _, newValue ->
-            updateDevicesFilter(newValue as String)
-            true
+            val selectedValue = newValue as String
+            val currentValue = riskSensitivityPref.value ?: SharedPrefs.riskSensitivity
+            if (selectedValue == "high" && currentValue != "high") {
+                MaterialAlertDialogBuilder(requireContext())
+                    .setIcon(R.drawable.ic_warning)
+                    .setTitle(R.string.settings_risk_sensitivity_high_warning_title)
+                    .setMessage(R.string.settings_risk_sensitivity_high_warning_message)
+                    .setPositiveButton(R.string.settings_risk_sensitivity_high_warning_confirm) { _, _ ->
+                        riskSensitivityPref.value = selectedValue
+                        updateDevicesFilter(selectedValue)
+                    }
+                    .setNegativeButton(R.string.cancel_button, null)
+                    .show()
+                false
+            } else {
+                updateDevicesFilter(selectedValue)
+                true
+            }
         }
 
         if (SharedPrefs.token == null && !SharedPrefs.shareData) {
@@ -183,7 +196,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
     }
 
-    @OptIn(DelicateCoroutinesApi::class)
     private val sharedPreferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { sharedPreferences, preferenceKey ->
             when (preferenceKey) {
@@ -216,26 +228,26 @@ class SettingsFragment : PreferenceFragmentCompat() {
                         ATTrackingDetectionApplication.getCurrentActivity()?.recreate()
                     }
                 }
-                "use_permanent_bluetooth_scanner" -> {
-                    if (SharedPrefs.usePermanentBluetoothScanner) {
-                        Timber.d("Enabled permanent bluetooth scanner!")
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            try {
-                                GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                    PermanentBluetoothScanner.scan()
-                                }
-                            } catch (t: Throwable) {
-                                Timber.e(t, "Failed to start PermanentBluetoothScanner from Settings")
-                            }
-                        }
+                "deactivate_background_scanning" -> {
+                    if (SharedPrefs.deactivateBackgroundScanning) {
+                        Timber.d("Deactivating background scanning!")
+                        backgroundWorkScheduler.cancelAllScanWork()
                     } else {
-                        Timber.d("Disabled permanent bluetooth scanner!")
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            try {
-                                PermanentBluetoothScanner.stopPermanentScan()
-                            } catch (t: Throwable) {
-                                Timber.e(t, "Failed to stop PermanentBluetoothScanner from Settings")
-                            }
+                        Timber.d("Re-enabling background scanning!")
+                        backgroundWorkScheduler.launch()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedPrefs.usePermanentBluetoothScanner) {
+                            PermanentBluetoothScanner.scan()
+                        }
+                    }
+                }
+                "use_permanent_bluetooth_scanner" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        if (SharedPrefs.usePermanentBluetoothScanner && !SharedPrefs.deactivateBackgroundScanning) {
+                            Timber.d("Enabled permanent bluetooth scanner!")
+                            PermanentBluetoothScanner.scan()
+                        } else {
+                            Timber.d("Disabled permanent bluetooth scanner!")
+                            PermanentBluetoothScanner.stopPermanentScan()
                         }
                     }
                 }

@@ -217,6 +217,9 @@
     <string name="settings_prevent_screenshots_summary">Zabraňuje snímkam obrazovky, nahrávaniu obrazovky a náhľadom v posledných aplikáciách pre zvýšenie súkromia</string>
     <string name="settings_risk_sensitivity_title">Citlivosť detekcie</string>
     <string name="settings_risk_sensitivity_summary">Toto nastavenie ovláda, aká citlivá je detekcia sledovania. Vyššie nastavenie vedie k rýchlejšej, ale možno nepresnejšej detekcii.</string>
+    <string name="settings_risk_sensitivity_high_warning_title">Iba pre prípady núdze</string>
+    <string name="settings_risk_sensitivity_high_warning_message">Vysoká citlivosť detekcie je určená na krátkodobé použitie v situáciách, keď máte silné podozrenie, že ste sledovaní. Nie je určená na každodenné použitie a pravdepodobne spôsobí mnoho falošných poplachov.\n\nNa každodenné použitie odporúčame \"Strednú\" citlivosť detekcie.</string>
+    <string name="settings_risk_sensitivity_high_warning_confirm">Aktivovať aj tak</string>
     <string name="settings_app_theme_title">Téma aplikácie</string>
     <string name="settings_app_theme_summary">Vyberte si tému!</string>
     <string name="settings_metric_title">Metrický systém</string>

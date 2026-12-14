@@ -1,0 +1,3 @@
+IMPROVED: Improved Battery usage while Background Scanning
+IMPROVED: Added warning when setting Scan sensitivity to high
+IMPROVED: Fixed a bug during Background Scan Deactivation
