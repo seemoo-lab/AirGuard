@@ -13,6 +13,8 @@ import de.seemoo.at_tracking_detection.database.models.device.types.SamsungTrack
 import de.seemoo.at_tracking_detection.database.models.device.types.SamsungTrackerType
 import de.seemoo.at_tracking_detection.database.repository.DeviceRepository
 import de.seemoo.at_tracking_detection.ui.scan.ScanResultWrapper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
@@ -60,7 +62,7 @@ object DeviceSubTypeDetector {
     suspend fun processDetection(
         wrapper: ScanResultWrapper,
         deviceRepository: DeviceRepository
-    ): DetectionResult {
+    ): DetectionResult = withContext(Dispatchers.IO) {
         val uid = wrapper.uniqueIdentifier
         var result = DetectionResult()
 
@@ -170,7 +172,7 @@ object DeviceSubTypeDetector {
 
             else -> {}
         }
-        return result
+        result
     }
 
     data class DetectionResult(

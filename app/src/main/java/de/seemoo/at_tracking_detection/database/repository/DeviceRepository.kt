@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.Flow
 import java.time.LocalDateTime
 import javax.inject.Inject
 
-@WorkerThread
 class DeviceRepository @Inject constructor(private val deviceDao: DeviceDao) {
     val devices: Flow<List<BaseDevice>> = deviceDao.getAll()
 
