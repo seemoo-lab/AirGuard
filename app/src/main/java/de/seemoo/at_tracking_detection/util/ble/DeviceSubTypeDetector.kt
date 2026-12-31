@@ -13,6 +13,8 @@ import de.seemoo.at_tracking_detection.database.models.device.types.SamsungTrack
 import de.seemoo.at_tracking_detection.database.models.device.types.SamsungTrackerType
 import de.seemoo.at_tracking_detection.database.repository.DeviceRepository
 import de.seemoo.at_tracking_detection.ui.scan.ScanResultWrapper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
@@ -64,15 +66,18 @@ object DeviceSubTypeDetector {
         val uid = wrapper.uniqueIdentifier
         var result = DetectionResult()
 
+        // A detection must not overwrite concurrent changes to unrelated fields.
+        suspend fun saveDetection(name: String? = null, subDeviceType: String? = null, deviceType: DeviceType? = null) =
+            withContext(Dispatchers.IO) {
+                deviceRepository.updateDetection(uid, name, subDeviceType, deviceType)
+            }
+
         when (wrapper.deviceType) {
             DeviceType.SAMSUNG_TRACKER -> {
                 val subType = SamsungTracker.getSubType(wrapper)
                 samsungSubDeviceTypeMap[uid] = subType
                 if (subType != SamsungTrackerType.UNKNOWN) {
-                    deviceRepository.getDevice(uid)?.let { device ->
-                        device.subDeviceType = SamsungTrackerType.subTypeToString(subType)
-                        deviceRepository.update(device)
-                    }
+                    saveDetection(subDeviceType = SamsungTrackerType.subTypeToString(subType))
                     result = DetectionResult(
                         deviceName = SamsungTrackerType.visibleStringFromSubtype(subType),
                         subDeviceType = SamsungTrackerType.subTypeToString(subType)
@@ -87,19 +92,10 @@ object DeviceSubTypeDetector {
 
                 if (wrapper.connectionState in DeviceManager.unsafeConnectionState) {
                     val deviceName = GoogleFindMyNetwork.getDeviceName(wrapper)
-                    deviceRepository.getDevice(uid)?.let { device ->
-                        if (deviceName != errorCaseName && deviceName.isNotEmpty()) {
-                            device.name = deviceName
-                        }
-                        device.subDeviceType = GoogleFindMyNetworkType.subTypeToString(subType)
-                        deviceRepository.update(device)
-
-                        if (subType == GoogleFindMyNetworkType.TAG
-                            && deviceName != errorCaseName
-                            && deviceName.isNotEmpty()
-                        ) {
-                            googleExactTagDeterminedMap[uid] = true
-                        }
+                    val name = deviceName.takeIf { it != errorCaseName && it.isNotEmpty() }
+                    val saved = saveDetection(name, GoogleFindMyNetworkType.subTypeToString(subType))
+                    if (saved && subType == GoogleFindMyNetworkType.TAG && name != null) {
+                        googleExactTagDeterminedMap[uid] = true
                     }
                     result = DetectionResult(
                         deviceName = deviceName,
@@ -115,29 +111,21 @@ object DeviceSubTypeDetector {
 
                 if (deviceName != findMyDefault && deviceName.isNotEmpty()) {
                     deviceNameMap[uid] = deviceName
-                    deviceRepository.getDevice(uid)?.let { device ->
-                        device.name = deviceName
-                        var isUpgradeAirTag = false
-                        var isUpgradeAirPods = false
-                        if (deviceName.startsWith("airtag", ignoreCase = true) && wrapper.deviceType == DeviceType.FIND_MY) {
-                            val upgraded = device.copy(deviceType = DeviceType.AIRTAG)
-                            deviceRepository.update(upgraded)
-                            DeviceManager.overrideDeviceType(uid, DeviceType.AIRTAG)
-                            isUpgradeAirTag = true
-                            Timber.d("DeviceSubTypeDetector: Upgraded FIND_MY → AIRTAG for %s", uid)
-                        } else if (deviceName.startsWith("airpod", ignoreCase = true) && wrapper.deviceType == DeviceType.FIND_MY) {
-                            val upgraded = device.copy(deviceType = DeviceType.AIRPODS)
-                            deviceRepository.update(upgraded)
-                            DeviceManager.overrideDeviceType(uid, DeviceType.AIRPODS)
-                            isUpgradeAirPods = true
-                            Timber.d("DeviceSubTypeDetector: Upgraded FIND_MY → AIRPODS for %s", uid)
-                        } else {
-                            deviceRepository.update(device)
+                    val upgrade = when {
+                        wrapper.deviceType != DeviceType.FIND_MY -> null
+                        deviceName.startsWith("airtag", ignoreCase = true) -> DeviceType.AIRTAG
+                        deviceName.startsWith("airpod", ignoreCase = true) -> DeviceType.AIRPODS
+                        else -> null
+                    }
+                    if (saveDetection(deviceName, deviceType = upgrade)) {
+                        if (upgrade != null) {
+                            DeviceManager.overrideDeviceType(uid, upgrade)
+                            Timber.d("DeviceSubTypeDetector: Upgraded FIND_MY → %s for %s", upgrade, uid)
                         }
                         result = DetectionResult(
                             deviceName = deviceName,
-                            isUpgradeToAirTag = isUpgradeAirTag,
-                            isUpgradeToAirPods = isUpgradeAirPods
+                            isUpgradeToAirTag = upgrade == DeviceType.AIRTAG,
+                            isUpgradeToAirPods = upgrade == DeviceType.AIRPODS
                         )
                     }
                 }
@@ -150,10 +138,7 @@ object DeviceSubTypeDetector {
 
                 if (deviceName != pebblebeeDefault && deviceName.isNotEmpty()) {
                     deviceNameMap[uid] = deviceName
-                    deviceRepository.getDevice(uid)?.let { device ->
-                        device.name = deviceName
-                        deviceRepository.update(device)
-                    }
+                    saveDetection(deviceName)
                     result = DetectionResult(deviceName = deviceName)
                 }
             }
@@ -161,10 +146,7 @@ object DeviceSubTypeDetector {
             DeviceType.SAMSUNG_FIND_MY_MOBILE -> {
                 val deviceName = SamsungFindMyMobile.getSubTypeName(wrapper)
                 deviceNameMap[uid] = deviceName
-                deviceRepository.getDevice(uid)?.let { device ->
-                    device.name = deviceName
-                    deviceRepository.update(device)
-                }
+                saveDetection(deviceName)
                 result = DetectionResult(deviceName = deviceName)
             }
 

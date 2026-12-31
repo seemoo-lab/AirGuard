@@ -11,8 +11,8 @@ import androidx.databinding.BindingAdapter
 import androidx.databinding.Observable
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.card.MaterialCardView
-import de.seemoo.at_tracking_detection.ATTrackingDetectionApplication
 import de.seemoo.at_tracking_detection.R
+import de.seemoo.at_tracking_detection.database.models.device.BaseDevice
 import de.seemoo.at_tracking_detection.database.models.device.DeviceType
 import de.seemoo.at_tracking_detection.database.models.device.types.GoogleFindMyNetworkType
 import de.seemoo.at_tracking_detection.database.models.device.types.SamsungTrackerType
@@ -80,12 +80,8 @@ fun setSignalStrengthDrawable(imageView: ImageView, wrappedScanResult: ScanResul
 }
 
 
-@BindingAdapter("setDeviceDrawable")
-fun setDeviceDrawable(imageView: ImageView, wrappedScanResult: ScanResultWrapper) {
-    val deviceRepository = ATTrackingDetectionApplication.getCurrentApp()?.deviceRepository
-        ?: error("ATTrackingDetectionApplication not initialized")
-    val deviceFromDb = deviceRepository.getDevice(wrappedScanResult.uniqueIdentifier)
-
+@BindingAdapter("setDeviceDrawable", "storedDevice")
+fun setDeviceDrawable(imageView: ImageView, wrappedScanResult: ScanResultWrapper, deviceFromDb: BaseDevice?) {
     val drawable = if (deviceFromDb != null) {
         deviceFromDb.getDrawable()
     } else {
@@ -94,12 +90,8 @@ fun setDeviceDrawable(imageView: ImageView, wrappedScanResult: ScanResultWrapper
     imageView.setImageDrawable(drawable)
 }
 
-@BindingAdapter("setDeviceName", requireAll = true)
-fun setDeviceName(textView: TextView, wrappedScanResult: ScanResultWrapper) {
-    val deviceRepository = ATTrackingDetectionApplication.getCurrentApp()?.deviceRepository
-        ?: error("ATTrackingDetectionApplication not initialized")
-    val deviceFromDb = deviceRepository.getDevice(wrappedScanResult.uniqueIdentifier)
-
+@BindingAdapter("setDeviceName", "storedDevice")
+fun setDeviceName(textView: TextView, wrappedScanResult: ScanResultWrapper, deviceFromDb: BaseDevice?) {
     textView.text = if (deviceFromDb != null) {
         // Case: device is in DB
 

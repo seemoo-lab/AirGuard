@@ -3,6 +3,8 @@ package de.seemoo.at_tracking_detection.ui.scan
 import android.annotation.SuppressLint
 import android.bluetooth.le.ScanResult
 import androidx.databinding.ObservableField
+import androidx.lifecycle.LiveData
+import de.seemoo.at_tracking_detection.database.models.device.BaseDevice
 import de.seemoo.at_tracking_detection.database.models.device.BaseDevice.Companion.getAlternativeIdentifier
 import de.seemoo.at_tracking_detection.database.models.device.BaseDevice.Companion.getConnectionState
 import de.seemoo.at_tracking_detection.database.models.device.BaseDevice.Companion.getUniqueIdentifier
@@ -18,6 +20,7 @@ data class ScanResultWrapper(val scanResult: ScanResult) {
     enum class DetectionStatus { IDLE, QUEUED, CONNECTING }
 
     val deviceAddress: String = scanResult.device.address
+    var storedDevice: LiveData<BaseDevice?>? = null
     val rssi: ObservableField<Int> = ObservableField(scanResult.rssi) // This is so the image can update itself live
     var rssiValue: Int = scanResult.rssi
     var txPower: Int = scanResult.txPower

@@ -226,6 +226,18 @@
             tools:visibility="gone" />
 
         <include
+            android:id="@+id/include_location_disabled"
+            layout="@layout/include_location_disabled"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            bind:layout_constraintTop_toTopOf="parent"
+            bind:layout_constraintBottom_toBottomOf="parent"
+            bind:layout_constraintStart_toStartOf="parent"
+            bind:layout_constraintEnd_toEndOf="parent"
+            android:visibility="@{vm.bluetoothEnabled &amp;&amp; !vm.locationEnabled ? View.VISIBLE : View.GONE, default=gone}"
+            tools:visibility="gone" />
+
+        <include
             android:id="@+id/include_bluetooth_disabled"
             layout="@layout/include_bluetooth_disabled"
             android:layout_width="0dp"

@@ -9,6 +9,7 @@ import androidx.room.RewriteQueriesToDropUnusedColumns
 import androidx.room.Transaction
 import androidx.room.Update
 import de.seemoo.at_tracking_detection.database.models.device.BaseDevice
+import de.seemoo.at_tracking_detection.database.models.device.DeviceType
 import de.seemoo.at_tracking_detection.database.relations.DeviceBeaconNotification
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDateTime
@@ -51,7 +52,7 @@ interface DeviceDao {
     @Query("SELECT MIN(firstDiscovery) FROM device")
     fun getEarliestDeviceDate(): String?
 
-    @Query("SELECT * FROM device WHERE address LIKE :address LIMIT 1")
+    @Query("SELECT * FROM device WHERE address LIKE :address ORDER BY deviceId LIMIT 1")
     fun getByAddress(address: String): BaseDevice?
 
     @Query("DELETE FROM device WHERE address LIKE :address")
@@ -59,6 +60,17 @@ interface DeviceDao {
 
     @Query("UPDATE device SET `ignore` = :state WHERE address = :address")
     suspend fun setIgnoreFlag(address: String, state: Boolean)
+
+    @Query("""
+        UPDATE device SET name = COALESCE(:name, name),
+            subDeviceType = COALESCE(:subDeviceType, subDeviceType),
+            deviceType = COALESCE(:deviceType, deviceType)
+        WHERE deviceId = (
+            SELECT deviceId FROM device WHERE address COLLATE NOCASE = :address
+            ORDER BY deviceId LIMIT 1
+        )
+    """)
+    suspend fun updateDetection(address: String, name: String?, subDeviceType: String?, deviceType: DeviceType?): Int
 
     @Query("SELECT COUNT(*) FROM device WHERE safeTracker == 0")
     fun getTotalCount(): Flow<Int>
@@ -150,8 +162,15 @@ interface DeviceDao {
     @Query("SELECT * FROM device WHERE deviceType = :deviceType AND lastSeen >= :since AND connectable = :connectableState ORDER BY lastSeen DESC LIMIT 1")
     fun getDeviceWithConnectableStateSince(deviceType: String, since: LocalDateTime, connectableState: Boolean): BaseDevice?
 
-    @Query("SELECT * FROM device WHERE address LIKE :address LIMIT 1")
+    @Query("SELECT * FROM device WHERE address LIKE :address ORDER BY deviceId LIMIT 1")
     fun observeByAddress(address: String): Flow<BaseDevice?>
+
+    @Query("SELECT * FROM device WHERE deviceId IN (:ids)")
+    fun observeByIds(ids: List<Int>): Flow<List<BaseDevice>>
+
+    // Scan identifiers are ASCII MAC addresses or hex strings. Match LIKE's case folding.
+    @Query("SELECT * FROM device WHERE address COLLATE NOCASE IN (:addresses) ORDER BY deviceId DESC")
+    fun observeScanDevices(addresses: List<String>): Flow<List<BaseDevice>>
 
     @Query("SELECT COUNT(DISTINCT device.address) FROM device INNER JOIN beacon ON device.address = beacon.deviceAddress WHERE beacon.locationId = :locationId AND beacon.receivedAt >= :since")
     fun getDeviceCountAtLocation(locationId: Int, since: LocalDateTime): Int

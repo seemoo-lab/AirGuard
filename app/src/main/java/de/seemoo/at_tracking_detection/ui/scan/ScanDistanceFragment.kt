@@ -4,14 +4,18 @@ import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
+import android.location.LocationManager
 import android.os.Bundle
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -24,6 +28,7 @@ import androidx.core.view.isGone
 import androidx.databinding.DataBindingUtil
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.navArgs
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -31,6 +36,7 @@ import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import de.seemoo.at_tracking_detection.ATTrackingDetectionApplication
 import de.seemoo.at_tracking_detection.R
+import de.seemoo.at_tracking_detection.database.models.device.BaseDevice
 import de.seemoo.at_tracking_detection.database.models.device.BaseDevice.Companion.getBatteryState
 import de.seemoo.at_tracking_detection.database.models.device.BaseDevice.Companion.getBatteryStateAsString
 import de.seemoo.at_tracking_detection.database.models.device.BaseDevice.Companion.getConnectionState
@@ -50,7 +56,9 @@ import de.seemoo.at_tracking_detection.util.Utility
 import de.seemoo.at_tracking_detection.util.ble.BLEScanner
 import de.seemoo.at_tracking_detection.util.ble.BluetoothLeService
 import de.seemoo.at_tracking_detection.util.ble.DeviceSubTypeDetector
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 @AndroidEntryPoint
@@ -73,24 +81,37 @@ class ScanDistanceFragment : Fragment() {
 
     private lateinit var binding: FragmentScanDistanceBinding
 
+    private var scan: DistanceScan? = null
+    private val locationReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            viewModel.refreshLocationState()
+        }
+    }
+
+    private val deviceRepository
+        get() = ATTrackingDetectionApplication.getCurrentApp()?.deviceRepository
+            ?: error("ATTrackingDetectionApplication not initialized")
+
+    private suspend fun loadDevice(uid: String) = withContext(Dispatchers.IO) {
+        deviceRepository.getDevice(uid)
+    }
+
     private val scanCallback: ScanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult?) {
             super.onScanResult(callbackType, result)
-            result?.let {scanResult ->
-                val filteredIdentifier = safeArgs.deviceAddress
+            result?.let { reading ->
+                val filteredIdentifier = safeArgs.deviceAddress ?: return showSearchMessage()
+                if (getUniqueIdentifier(reading) != filteredIdentifier) return
 
-                if (filteredIdentifier == null) {
-                    showSearchMessage()
-                }
+                val activeScan = scan ?: return
+                val previous = latestWrappedScanResult?.scanResult?.timestampNanos
+                if (!activeScan.accept(reading.timestampNanos, SystemClock.elapsedRealtimeNanos(), previous)) return
 
-                if (getUniqueIdentifier(scanResult) == filteredIdentifier){
-                    latestWrappedScanResult = ScanResultWrapper(scanResult)
-
-                    // Populate current device in ViewModel for sound playing
-                    val deviceRepository = ATTrackingDetectionApplication.getCurrentApp()?.deviceRepository
-                        ?: error("ATTrackingDetectionApplication not initialized")
-                    var device = deviceRepository.getDevice(filteredIdentifier)
-                    viewModel.currentDevice.postValue(device)
+                latestWrappedScanResult = ScanResultWrapper(reading)
+                activeScan.lookupIfIdle {
+                    val device = loadDevice(filteredIdentifier)
+                    val scanResult = latestWrappedScanResult?.scanResult ?: return@lookupIfIdle
+                    viewModel.currentDevice.value = device
 
                     if (deviceType == null) {
                         deviceType = DeviceManager.getDeviceType(scanResult)
@@ -161,7 +182,7 @@ class ScanDistanceFragment : Fragment() {
                             )
                         }
 
-                        updateDeviceIcon()
+                        updateDeviceIcon(device)
                         removeSearchMessage()
                     }
                 }
@@ -193,8 +214,9 @@ class ScanDistanceFragment : Fragment() {
     }
 
     private fun showSearchMessage() {
-        binding.scanResultLoadingBar.visibility = View.VISIBLE
-        binding.searchingForDevice.visibility = View.VISIBLE
+        val visibility = if (readyToScan()) View.VISIBLE else View.GONE
+        binding.scanResultLoadingBar.visibility = visibility
+        binding.searchingForDevice.visibility = visibility
         binding.infoContainer.visibility = View.GONE
         binding.deviceNotFound.visibility = View.GONE
         binding.actionsContainer.visibility = View.GONE
@@ -341,12 +363,8 @@ class ScanDistanceFragment : Fragment() {
         }
     }
 
-    private fun updateDeviceIcon() {
+    private fun updateDeviceIcon(deviceFromDb: BaseDevice?) {
         latestWrappedScanResult?.let { wrappedScanResult ->
-            val deviceRepository = ATTrackingDetectionApplication.getCurrentApp()?.deviceRepository
-                ?: error("ATTrackingDetectionApplication not initialized")
-            val deviceFromDb = deviceRepository.getDevice(wrappedScanResult.uniqueIdentifier)
-
             val drawable = if (deviceFromDb != null) {
                 deviceFromDb.getDrawable()
             } else {
@@ -397,6 +415,10 @@ class ScanDistanceFragment : Fragment() {
     }
 
     private fun startBluetoothScan() {
+        if (scan != null) return
+        viewModel.isFirstScanCallback.value = true
+        determineDeviceTypeButtonVisible()
+        showSearchMessage()
         if (!readyToScan()) return
 
         // Start a scan if the BLEScanner is not already running
@@ -404,20 +426,17 @@ class ScanDistanceFragment : Fragment() {
             BLEScanner.startBluetoothScan(this.requireContext())
         }
 
-        // Register the current fragment as a callback
+        // Registration can deliver a matching cached reading synchronously.
+        scan = DistanceScan(viewLifecycleOwner.lifecycleScope) {
+            stopBluetoothScan()
+            deviceNotFound()
+        }
         BLEScanner.registerCallback(this.scanCallback)
-
-        // Show to the user that no devices have been found
-        Handler(Looper.getMainLooper()).postDelayed({
-            // Stop scanning if no device was detected
-            if(viewModel.isFirstScanCallback.value as Boolean) {
-                stopBluetoothScan()
-                deviceNotFound()
-            }
-        }, SCAN_DURATION)
     }
 
     private fun stopBluetoothScan() {
+        scan?.cancel()
+        scan = null
         // We just unregister the callback, but keep the scanner running
         // until the app is closed / moved to background
         BLEScanner.unregisterCallback(this.scanCallback)
@@ -437,27 +456,29 @@ class ScanDistanceFragment : Fragment() {
         binding.lifecycleOwner = viewLifecycleOwner
         binding.vm = viewModel
 
-        // Observe system toggles to hide bar when features are disabled
-        viewModel.bluetoothEnabled.observe(viewLifecycleOwner) { enabled ->
+        val onToggleChanged = Observer<Boolean> { enabled ->
             if (!enabled) {
+                stopBluetoothScan()
+                showSearchMessage()
                 moveBackgroundBarOffScreen()
+            } else if (isResumed && readyToScan()) {
+                startBluetoothScan()
             }
         }
+        viewModel.bluetoothEnabled.observe(viewLifecycleOwner, onToggleChanged)
+        viewModel.locationEnabled.observe(viewLifecycleOwner, onToggleChanged)
 
-        viewModel.locationEnabled.observe(viewLifecycleOwner) { enabled ->
-            if (!enabled) {
-                moveBackgroundBarOffScreen()
+        binding.includeLocationDisabled.openLocationSettingsButton.setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
             }
         }
 
         // This is called deviceAddress but contains the ID
         deviceAddress = safeArgs.deviceAddress
         viewModel.deviceAddress.postValue(deviceAddress)
-
-        viewModel.isFirstScanCallback.postValue(true)
-        showSearchMessage()
-
-        startBluetoothScan()
 
         binding.performActionButton.setOnClickListener {
             determineSubType()
@@ -649,15 +670,14 @@ class ScanDistanceFragment : Fragment() {
     }
 
     private fun determineSubType() {
-        if (latestWrappedScanResult == null) return
+        val wrapper = latestWrappedScanResult ?: return
 
         binding.performActionButton.isEnabled = false
         binding.buttonActionLoading.visibility = View.VISIBLE
 
-        lifecycleScope.launch {
-            val deviceRepository = ATTrackingDetectionApplication.getCurrentApp()?.deviceRepository
-                ?: error("ATTrackingDetectionApplication not initialized")
-            val result = DeviceSubTypeDetector.processDetection(latestWrappedScanResult!!, deviceRepository)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = DeviceSubTypeDetector.processDetection(wrapper, deviceRepository)
+            val device = loadDevice(wrapper.uniqueIdentifier)
 
             if (result.deviceName == null || result.deviceName == "") {
                 Snackbar.make(
@@ -678,7 +698,8 @@ class ScanDistanceFragment : Fragment() {
                 }
             }
 
-            updateDeviceIcon()
+            viewModel.currentDevice.value = device
+            updateDeviceIcon(device)
             binding.buttonActionLoading.visibility = View.GONE
             binding.performActionButton.isEnabled = true
             determineDeviceTypeButtonVisible()
@@ -689,19 +710,21 @@ class ScanDistanceFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshLocationState()
-        viewModel.isFirstScanCallback.postValue(true)
-        determineDeviceTypeButtonVisible()
-        showSearchMessage()
         startBluetoothScan()
     }
 
     override fun onStart() {
         super.onStart()
+        ContextCompat.registerReceiver(
+            requireContext(), locationReceiver, IntentFilter(LocationManager.MODE_CHANGED_ACTION),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         viewModel.startMonitoringSystemToggles()
     }
 
     override fun onStop() {
         super.onStop()
+        requireContext().unregisterReceiver(locationReceiver)
         viewModel.stopMonitoringSystemToggles()
     }
 
@@ -724,9 +747,4 @@ class ScanDistanceFragment : Fragment() {
         super.onDestroyView()
         stopBluetoothScan()
     }
-
-    companion object {
-        private const val SCAN_DURATION = 30_000L
-    }
-
 }

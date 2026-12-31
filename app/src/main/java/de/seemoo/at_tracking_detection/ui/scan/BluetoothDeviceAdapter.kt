@@ -2,6 +2,7 @@ package de.seemoo.at_tracking_detection.ui.scan
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.navigation.findNavController
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -16,7 +17,7 @@ import timber.log.Timber
 class BluetoothDeviceAdapter:
     ListAdapter<ScanResultWrapper, BluetoothDeviceAdapter.ScanResultViewHolder>(BluetoothDeviceDiffCallback()) {
 
-    class ScanResultViewHolder(private val binding: ItemScanResultBinding) :
+    class ScanResultViewHolder(val binding: ItemScanResultBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
         fun bind(wrappedScanResult: ScanResultWrapper) {
@@ -30,6 +31,14 @@ class BluetoothDeviceAdapter:
         val binding: ItemScanResultBinding =
             ItemScanResultBinding.inflate(layoutInflater, parent, false)
         return ScanResultViewHolder(binding)
+    }
+
+    override fun onViewAttachedToWindow(holder: ScanResultViewHolder) {
+        holder.binding.lifecycleOwner = holder.itemView.findViewTreeLifecycleOwner()
+    }
+
+    override fun onViewDetachedFromWindow(holder: ScanResultViewHolder) {
+        holder.binding.lifecycleOwner = null
     }
 
     override fun onBindViewHolder(holder: ScanResultViewHolder, position: Int) {
