@@ -36,6 +36,7 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
                 app:setDeviceDrawable="@{wrappedScanResult}"
+                app:storedDevice="@{wrappedScanResult.storedDevice}"
                 app:tint="?attr/colorPrimary"
                 tools:src="@drawable/ic_airtag" />
 
@@ -59,6 +60,7 @@
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                     android:textColor="?attr/colorOnSurface"
                     app:setDeviceName="@{wrappedScanResult}"
+                    app:storedDevice="@{wrappedScanResult.storedDevice}"
                     tools:text="Apple AirTag" />
 
             </LinearLayout>

@@ -9,6 +9,10 @@ import de.seemoo.at_tracking_detection.database.relations.DeviceBeaconNotificati
 import de.seemoo.at_tracking_detection.util.Utility
 import de.seemoo.at_tracking_detection.util.risk.RiskLevelEvaluator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.takeWhile
 import java.time.LocalDateTime
 import javax.inject.Inject
 
@@ -57,6 +61,12 @@ class DeviceRepository @Inject constructor(private val deviceDao: DeviceDao) {
     fun getDevice(deviceAddress: String): BaseDevice? = deviceDao.getByAddress(deviceAddress)
 
     fun observeDevice(deviceAddress: String): Flow<BaseDevice?> = deviceDao.observeByAddress(deviceAddress)
+
+    fun observeScanDevices(idsByAddress: Map<String, Int?>): Flow<List<BaseDevice>> =
+        observeScanRows(idsByAddress, deviceDao::observeByIds) { addresses ->
+            if (addresses.size == 1) observeDevice(addresses.single()).map { listOfNotNull(it) }
+            else deviceDao.observeScanDevices(addresses)
+        }
 
     val countNotTracking = deviceDao.getCountNotTracking(RiskLevelEvaluator.relevantTrackingDateForRiskCalculation)
 
@@ -107,6 +117,10 @@ class DeviceRepository @Inject constructor(private val deviceDao: DeviceDao) {
     }
 
     @WorkerThread
+    suspend fun updateDetection(address: String, name: String?, subDeviceType: String?, deviceType: DeviceType?): Boolean =
+        deviceDao.updateDetection(address, name, subDeviceType, deviceType) > 0
+
+    @WorkerThread
     suspend fun update(baseDevice: BaseDevice) {
         deviceDao.update(baseDevice)
     }
@@ -125,4 +139,21 @@ class DeviceRepository @Inject constructor(private val deviceDao: DeviceDao) {
     suspend fun deleteDevices(baseDevices: List<BaseDevice>) {
         deviceDao.deleteDevices(baseDevices)
     }
+}
+
+internal fun observeScanRows(
+    idsByAddress: Map<String, Int?>,
+    byId: (List<Int>) -> Flow<List<BaseDevice>>,
+    byAddress: (List<String>) -> Flow<List<BaseDevice>>
+): Flow<List<BaseDevice>> = flow {
+    // Reuse the risk check's IDs only while they cover every visible address.
+    val ids = idsByAddress.values.filterNotNull()
+    if (ids.size == idsByAddress.size) {
+        emitAll(byId(ids).takeWhile { devices ->
+            devices.size == ids.size && devices.all { idsByAddress[it.address.lowercase()] == it.deviceId }
+        })
+    }
+
+    // A missing or deleted device can appear under a different ID.
+    emitAll(byAddress(idsByAddress.keys.toList()))
 }

@@ -26,6 +26,8 @@ import de.seemoo.at_tracking_detection.util.ble.DeviceSubTypeDetector
 import de.seemoo.at_tracking_detection.util.privacyPrint
 import de.seemoo.at_tracking_detection.util.risk.RiskLevelEvaluator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -145,6 +147,40 @@ class ScanViewModel @Inject constructor(
         bluetoothDeviceListLowRisk.value = applySort(_lowRiskBase)
     }
 
+    // Each binding registers only while its row is visible. Both risk lists share one query.
+    private val visibleRows = MutableStateFlow(emptySet<ScanRowDevice>())
+
+    private inner class ScanRowDevice(val uid: String, initialDevice: BaseDevice?) : MutableLiveData<BaseDevice?>(initialDevice) {
+        val deviceId = initialDevice?.deviceId
+
+        override fun onActive() {
+            visibleRows.value += this
+        }
+
+        override fun onInactive() {
+            visibleRows.value -= this
+        }
+    }
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            visibleRows.collectLatest { rows ->
+                if (rows.isEmpty()) return@collectLatest
+                val idsByAddress = rows.associate { it.uid.lowercase() to it.deviceId }
+                deviceRepository.observeScanDevices(idsByAddress).collect { devices ->
+                    // The lowest deviceId wins if stored addresses differ only in case.
+                    val byAddress = devices.associateBy { it.address.lowercase() }
+                    withContext(Dispatchers.Main) {
+                        for (row in rows) {
+                            val device = byAddress[row.uid.lowercase()]
+                            if (row.value != device) row.value = device
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fun addScanResult(scanResult: ScanResult): ScanResultWrapper {
         val wrappedScanResult = ScanResultWrapper(scanResult)
 
@@ -211,6 +247,7 @@ class ScanViewModel @Inject constructor(
                             existing.detectionStatus = wrappedScanResult.detectionStatus
                         }
                     } else {
+                        wrappedScanResult.storedDevice = ScanRowDevice(wrappedScanResult.uniqueIdentifier, device)
                         _highRiskBase.add(wrappedScanResult)
                     }
                 } else {
@@ -224,6 +261,7 @@ class ScanViewModel @Inject constructor(
                             existing.detectionStatus = wrappedScanResult.detectionStatus
                         }
                     } else {
+                        wrappedScanResult.storedDevice = ScanRowDevice(wrappedScanResult.uniqueIdentifier, device)
                         _lowRiskBase.add(wrappedScanResult)
                     }
                 }
